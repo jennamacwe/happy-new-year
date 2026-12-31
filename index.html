@@ -7,7 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;background:#000;overflow:hidden}
@@ -23,7 +22,24 @@ h1 .c{display:inline-block}
 .hearts{display:flex;gap:18px;margin-top:clamp(20px,4vh,34px)}
 .pheart{position:relative;width:35px;height:30px}
 .pheart i{position:absolute;left:0;top:0;width:5px;height:5px}
+@media (max-width:600px){
+#msg{padding:16px}
+h1{font-size:15vw;line-height:1.05}
+h1 .line:first-child .w:first-child{display:block}
+#sub{font-size:15px;max-width:330px;margin-top:20px}
+}
 .hint{position:fixed;left:0;right:0;bottom:clamp(14px,3vh,28px);font-family:'Poppins',sans-serif;font-size:clamp(11px,1.2vw,13px);letter-spacing:.08em;color:rgba(255,255,255,.6);opacity:0}
+#msg.show h1 .c{animation:charIn .8s cubic-bezier(.2,1.4,.4,1) both,wave 3.2s ease-in-out infinite;animation-delay:calc(var(--i) * 55ms),calc(3.6s + var(--i) * 70ms)}
+#msg.show #sub .sw{animation:fadeUp .7s ease-out both;animation-delay:calc(1.4s + var(--i) * 55ms)}
+#msg.show .pheart{animation:pop .6s cubic-bezier(.3,1.8,.5,1) both,beat 1.3s ease-in-out infinite;animation-delay:calc(2.6s + var(--i) * .18s),calc(3.3s + var(--i) * .22s)}
+#msg.show .hint{animation:hintIn 1s ease both,hintPulse 2.8s ease-in-out infinite;animation-delay:3.6s,4.6s}
+@keyframes charIn{from{opacity:0;transform:translateY(.7em) scale(.4) rotate(-12deg)}to{opacity:1;transform:none}}
+@keyframes wave{0%,26%,100%{transform:none}13%{transform:translateY(-.16em)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+@keyframes beat{0%,60%,100%{transform:scale(1)}15%{transform:scale(1.3)}30%{transform:scale(1)}45%{transform:scale(1.18)}}
+@keyframes hintIn{from{opacity:0}to{opacity:.7}}
+@keyframes hintPulse{0%,100%{opacity:.7}50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -150,19 +166,57 @@ function spark(o) {
 }
 
 function shapeSpacing() {
-  return clamp(Math.min(W, H) / 28, 3, 7);
+  return clamp(Math.min(W, H) / 31, 3, 6.5);
+}
+
+let tick = 0;
+const zones = [];
+const LIFE = { heart: 138, bunny: 138, cat: 138, peony: 100, ring: 95, willow: 180, crackle: 116 };
+
+function plan(type) {
+  if (SHAPE_DATA[type]) {
+    const sd = SHAPE_DATA[type];
+    const base = shapeSpacing() * rand(.85, 1.12);
+    return { base, r: Math.max(sd.w, sd.h) * base / 2 + 4, dy: 3 };
+  }
+  const R = Math.min(W, H) * rand(.14, .22);
+  if (type === 'willow') return { R, r: R * 1.3, dy: R * .4 };
+  return { R, r: R * 1.05, dy: R * .12 };
+}
+
+function gapAt(x, y, r) {
+  let g = Infinity;
+  for (const z of zones) {
+    if (z.end <= tick) continue;
+    g = Math.min(g, Math.hypot(x - z.x, y - z.y) - r - z.r);
+  }
+  return g;
+}
+
+function findSpot(sz) {
+  const r = sz.r;
+  const x0 = Math.min(r + 2, W / 2), x1 = Math.max(W - r - 2, W / 2);
+  const y0 = Math.min(r + 2, H * .35), y1 = Math.max(Math.min(H * .62, H - r - 10), y0);
+  let best = null, bestGap = -Infinity;
+  for (let i = 0; i < 40; i++) {
+    const x = rand(x0, x1), ty = rand(y0, y1);
+    const g = gapAt(x, ty + sz.dy, r);
+    if (g > bestGap) { bestGap = g; best = { x, ty }; }
+  }
+  return bestGap >= 0 ? best : null;
 }
 
 function launch(x, ty, type) {
   type = type || randomType();
-  if (x == null) x = rand(W * .12, W * .88);
-  if (ty == null) ty = rand(H * .14, H * .45);
-  if (SHAPE_DATA[type]) {
-    const sd = SHAPE_DATA[type];
-    const s = shapeSpacing() * 1.12;
-    const hw = sd.w * s / 2 + 3, hh = sd.h * s / 2 + 3;
-    x = W - 2 * hw > 0 ? clamp(x, hw, W - hw) : W / 2;
-    ty = clamp(ty, hh, H * .62);
+  const sz = plan(type);
+  if (x == null || ty == null) {
+    const spot = findSpot(sz);
+    if (!spot) return false;
+    x = spot.x;
+    ty = spot.ty;
+  } else if (SHAPE_DATA[type]) {
+    x = W - 2 * sz.r > 0 ? clamp(x, sz.r, W - sz.r) : W / 2;
+    ty = clamp(ty, sz.r, H * .62);
   } else {
     x = clamp(x, 6, W - 6);
     ty = clamp(ty, H * .08, H * .7);
@@ -171,19 +225,21 @@ function launch(x, ty, type) {
   const startX = clamp(x + rand(-W * .06, W * .06), 2, W - 2);
   const y = H + 2;
   const frames = Math.sqrt(2 * (y - ty) / g);
+  zones.push({ x, y: ty + sz.dy, r: sz.r, end: tick + frames + LIFE[type] * .75 });
   rockets.push({
     x: startX, y, vx: (x - startX) / frames, vy: -Math.sqrt(2 * g * (y - ty)), g,
-    type, pal: pick(PALETTES), hist: []
+    type, sz, pal: pick(PALETTES), hist: []
   });
+  return true;
 }
 
-function explode(x, y, type, pal) {
+function explode(x, y, type, pal, sz) {
   spark({ x, y, life: 7, size: 5, color: '#ffffff', g: 0, drag: 1, trail: 0, glow: true });
-  const R = Math.min(W, H) * rand(.17, .27);
+  const R = sz.R;
 
   if (SHAPE_DATA[type]) {
     const sd = SHAPE_DATA[type];
-    const base = shapeSpacing() * rand(.85, 1.12);
+    const base = sz.base;
     const drag = .9;
     const main = pal[0] === '#ffffff' ? pal[1] : pal[0];
     const alt = main === '#ffffff' ? pal[2] : '#ffffff';
@@ -205,7 +261,7 @@ function explode(x, y, type, pal) {
     if (type === 'heart' && Math.random() < .5) addShape(.55, pal[1] === main ? pal[2] : pal[1], alt);
     const n = 26;
     for (let i = 0; i < n; i++) {
-      const a = rand(0, Math.PI * 2), s = R * .045 * rand(.6, 1.2);
+      const a = rand(0, Math.PI * 2), s = sz.r * .05 * rand(.4, .9);
       spark({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: .95, g: .025, life: rand(35, 60), color: pick(pal), trail: 3, flicker: true });
     }
     return;
@@ -247,6 +303,10 @@ function explode(x, y, type, pal) {
 }
 
 function update() {
+  tick++;
+  if (tick % 60 === 0) {
+    for (let i = zones.length - 1; i >= 0; i--) if (zones[i].end <= tick) zones.splice(i, 1);
+  }
   for (let i = rockets.length - 1; i >= 0; i--) {
     const r = rockets[i];
     r.hist.push(r.x, r.y);
@@ -258,7 +318,7 @@ function update() {
       spark({ x: r.x, y: r.y, vx: rand(-.15, .15), vy: rand(.1, .5), drag: .96, g: .015, life: rand(10, 22), color: pick(['#ffd6ec', '#ffffff', r.pal[0]]), trail: 0, glow: false });
     }
     if (r.vy >= -.25) {
-      explode(r.x, r.y, r.type, r.pal);
+      explode(r.x, r.y, r.type, r.pal, r.sz);
       rockets.splice(i, 1);
     }
   }
@@ -341,26 +401,30 @@ requestAnimationFrame(frame);
 
 const later = (ms, fn) => setTimeout(fn, ms);
 
+function autoLaunch(type, tries = 0) {
+  if ((document.hidden || !launch(null, null, type)) && tries < 20) {
+    later(180, () => autoLaunch(type, tries + 1));
+  }
+}
+
 function intro() {
   later(300, () => launch(W / 2, H * .3, 'heart'));
-  let t = 1600;
-  while (t < 6800) {
-    later(t, () => launch());
-    t += rand(900, 1500);
+  let t = 1000;
+  while (t < 7000) {
+    later(t, () => autoLaunch());
+    t += rand(380, 700);
   }
-  for (let i = 0; i < 3; i++) {
-    later(7200 + i * 250, () => launch(null, rand(H * .15, H * .45)));
-  }
-  later(8400, () => launch(W * .25, H * .32, 'bunny'));
-  later(8550, () => launch(W * .75, H * .32, 'cat'));
-  later(8800, () => launch(W / 2, H * .28, 'heart'));
+  for (let i = 0; i < 7; i++) later(7100 + i * 160, () => autoLaunch());
+  later(8400, () => autoLaunch('bunny'));
+  later(8550, () => autoLaunch('cat'));
+  later(8800, () => autoLaunch('heart'));
   later(9800, reveal);
   later(10500, ambient);
 }
 
 function ambient() {
-  if (!document.hidden) launch(null, rand(H * .1, H * .38));
-  later(rand(2600, 4200), ambient);
+  const ok = !document.hidden && launch();
+  later(ok ? rand(800, 1500) : 220, ambient);
 }
 
 addEventListener('pointerdown', e => {
@@ -385,25 +449,11 @@ document.querySelectorAll('.pheart').forEach(el => {
 
 function reveal() {
   const msg = document.getElementById('msg');
+  msg.querySelectorAll('h1 .c').forEach((el, i) => el.style.setProperty('--i', i));
+  msg.querySelectorAll('#sub .sw').forEach((el, i) => el.style.setProperty('--i', i));
+  msg.querySelectorAll('.pheart').forEach((el, i) => el.style.setProperty('--i', i));
   msg.style.visibility = 'visible';
-  if (!window.gsap) {
-    document.querySelector('.hint').style.opacity = .7;
-    return;
-  }
-  const chars = msg.querySelectorAll('h1 .c');
-  const words = msg.querySelectorAll('#sub .sw');
-  const hearts = msg.querySelectorAll('.pheart');
-  gsap.timeline()
-    .from(chars, { opacity: 0, y: 30, duration: .7, ease: 'power3.out', stagger: .045 })
-    .from(words, { opacity: 0, y: 10, duration: .6, ease: 'power2.out', stagger: .05 }, '-=.2')
-    .from(hearts, { opacity: 0, scale: 0, duration: .45, ease: 'steps(4)', stagger: .15 }, '+=.2')
-    .to('.hint', { opacity: .7, duration: .8 }, '+=.6')
-    .add(() => {
-      gsap.timeline({ repeat: -1, repeatDelay: 2.4 })
-        .to(chars, { y: -6, duration: .3, ease: 'sine.inOut', stagger: .04, yoyo: true, repeat: 1 });
-      gsap.to(hearts, { scale: 1.25, duration: .35, ease: 'steps(2)', yoyo: true, repeat: -1, stagger: .2 });
-      gsap.to('.hint', { opacity: .25, duration: 1.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-    });
+  msg.classList.add('show');
 }
 
 intro();
