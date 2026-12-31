@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy New Year, My Kekasih</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#000;overflow:hidden}
+body{cursor:crosshair;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#fx{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;pointer-events:none;visibility:hidden}
+h1{font-family:'Poppins',sans-serif;font-weight:700;color:#fff;font-size:clamp(30px,6.2vw,76px);line-height:1.12;letter-spacing:-.01em}
+h1 .line{display:block}
+h1 .w{display:inline-block;white-space:nowrap}
+h1 .c{display:inline-block}
+#sub{font-family:'Poppins',sans-serif;font-weight:400;font-size:clamp(13px,1.5vw,18px);color:rgba(255,255,255,.78);max-width:560px;margin-top:clamp(14px,2.6vh,22px);line-height:1.6;text-wrap:balance}
+#sub .sw{display:inline-block}
+.hearts{display:flex;gap:18px;margin-top:clamp(20px,4vh,34px)}
+.pheart{position:relative;width:35px;height:30px}
+.pheart i{position:absolute;left:0;top:0;width:5px;height:5px}
+.hint{position:fixed;left:0;right:0;bottom:clamp(14px,3vh,28px);font-family:'Poppins',sans-serif;font-size:clamp(11px,1.2vw,13px);letter-spacing:.08em;color:rgba(255,255,255,.6);opacity:0}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="msg">
+  <h1><span class="line">Happy New Year</span><span class="line">My Kekasih</span></h1>
+  <p id="sub">May we always stay together, healthy and blessed, this year and in all the years to come, wal&nbsp;'afiyah.</p>
+  <div class="hearts">
+    <div class="pheart" data-c="#ff4fa3"><i></i></div>
+    <div class="pheart" data-c="#ffffff"><i></i></div>
+    <div class="pheart" data-c="#b05cff"><i></i></div>
+  </div>
+  <div class="hint">tap anywhere for more fireworks</div>
+</div>
+<script>
+const cvs = document.getElementById('fx');
+const ctx = cvs.getContext('2d');
+let PX = 4, W = 0, H = 0;
+
+function resize() {
+  PX = innerWidth < 700 ? 3 : 4;
+  W = Math.ceil(innerWidth / PX);
+  H = Math.ceil(innerHeight / PX);
+  cvs.width = W;
+  cvs.height = H;
+}
+resize();
+addEventListener('resize', resize);
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.random() * a.length | 0];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const PALETTES = [
+  ['#ff4fa3', '#ff8fc8', '#ffffff'],
+  ['#b05cff', '#d6a8ff', '#ffffff'],
+  ['#ff4fa3', '#b05cff', '#ffffff'],
+  ['#ff8fc8', '#d6a8ff', '#8a2be2'],
+  ['#ffffff', '#ffd6ec', '#ff4fa3'],
+  ['#8a2be2', '#ff4fa3', '#ffd6ec'],
+  ['#d6a8ff', '#ffffff', '#ff4fa3']
+];
+
+const SHAPES = {
+  heart: [
+    '..XXX...XXX..',
+    '.X...X.X...X.',
+    'X.....X.....X',
+    'X...........X',
+    'X...........X',
+    '.X.........X.',
+    '..X.......X..',
+    '...X.....X...',
+    '....X...X....',
+    '.....X.X.....',
+    '......X......'
+  ],
+  bunny: [
+    '..XX.....XX..',
+    '.X..X...X..X.',
+    '.X..X...X..X.',
+    '.X..X...X..X.',
+    '.X..X...X..X.',
+    '..X..XXX..X..',
+    '.X.........X.',
+    'X...........X',
+    'X..o.....o..X',
+    'X...........X',
+    'X.....o.....X',
+    '.X...X.X...X.',
+    '..XXXXXXXXX..'
+  ],
+  cat: [
+    '..X...........X..',
+    '..XX.........XX..',
+    '..X.X.......X.X..',
+    '..X..XXXXXXX..X..',
+    '..X...........X..',
+    '..X..o.....o..X..',
+    '..X...........X..',
+    'ooX.....o.....Xoo',
+    '..X....X.X....X..',
+    'ooX...........Xoo',
+    '...X.........X...',
+    '....XXXXXXXXX....'
+  ]
+};
+
+const SHAPE_DATA = {};
+for (const k in SHAPES) {
+  const rows = SHAPES[k];
+  const h = rows.length, w = rows[0].length;
+  const pts = [];
+  rows.forEach((r, y) => {
+    [...r].forEach((ch, x) => {
+      if (ch !== '.') pts.push({ x: x - (w - 1) / 2, y: y - (h - 1) / 2, k: ch });
+    });
+  });
+  SHAPE_DATA[k] = { pts, w, h };
+}
+
+const TYPES = [
+  ['heart', 26], ['bunny', 17], ['cat', 17],
+  ['peony', 16], ['ring', 10], ['willow', 7], ['crackle', 7]
+];
+const TYPE_TOTAL = TYPES.reduce((s, t) => s + t[1], 0);
+function randomType() {
+  let r = Math.random() * TYPE_TOTAL;
+  for (const [t, w] of TYPES) { if ((r -= w) < 0) return t; }
+  return 'peony';
+}
+
+const particles = [];
+const rockets = [];
+
+function spark(o) {
+  const p = Object.assign({
+    x: 0, y: 0, vx: 0, vy: 0, drag: .96, g: .03, life: 60,
+    color: '#fff', trail: 3, glow: true, flicker: false, crackle: false, size: 1
+  }, o);
+  p.max = p.life;
+  p.hist = [];
+  particles.push(p);
+}
+
+function shapeSpacing() {
+  return clamp(Math.min(W, H) / 28, 3, 7);
+}
+
+function launch(x, ty, type) {
+  type = type || randomType();
+  if (x == null) x = rand(W * .12, W * .88);
+  if (ty == null) ty = rand(H * .14, H * .45);
+  if (SHAPE_DATA[type]) {
+    const sd = SHAPE_DATA[type];
+    const s = shapeSpacing() * 1.12;
+    const hw = sd.w * s / 2 + 3, hh = sd.h * s / 2 + 3;
+    x = W - 2 * hw > 0 ? clamp(x, hw, W - hw) : W / 2;
+    ty = clamp(ty, hh, H * .62);
+  } else {
+    x = clamp(x, 6, W - 6);
+    ty = clamp(ty, H * .08, H * .7);
+  }
+  const g = .045;
+  const startX = clamp(x + rand(-W * .06, W * .06), 2, W - 2);
+  const y = H + 2;
+  const frames = Math.sqrt(2 * (y - ty) / g);
+  rockets.push({
+    x: startX, y, vx: (x - startX) / frames, vy: -Math.sqrt(2 * g * (y - ty)), g,
+    type, pal: pick(PALETTES), hist: []
+  });
+}
+
+function explode(x, y, type, pal) {
+  spark({ x, y, life: 7, size: 5, color: '#ffffff', g: 0, drag: 1, trail: 0, glow: true });
+  const R = Math.min(W, H) * rand(.17, .27);
+
+  if (SHAPE_DATA[type]) {
+    const sd = SHAPE_DATA[type];
+    const base = shapeSpacing() * rand(.85, 1.12);
+    const drag = .9;
+    const main = pal[0] === '#ffffff' ? pal[1] : pal[0];
+    const alt = main === '#ffffff' ? pal[2] : '#ffffff';
+    const life = rand(105, 130);
+    const addShape = (scale, colMain, colAlt) => {
+      for (const p of sd.pts) {
+        const tx = p.x * base * scale, ty = p.y * base * scale;
+        spark({
+          x, y,
+          vx: tx * (1 - drag) + rand(-.03, .03),
+          vy: ty * (1 - drag) + rand(-.03, .03),
+          drag, g: .006, life: life + rand(-8, 8),
+          color: p.k === 'o' ? colAlt : (Math.random() < .85 ? colMain : pal[2]),
+          trail: 4, flicker: true
+        });
+      }
+    };
+    addShape(1, main, alt);
+    if (type === 'heart' && Math.random() < .5) addShape(.55, pal[1] === main ? pal[2] : pal[1], alt);
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, Math.PI * 2), s = R * .045 * rand(.6, 1.2);
+      spark({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: .95, g: .025, life: rand(35, 60), color: pick(pal), trail: 3, flicker: true });
+    }
+    return;
+  }
+
+  if (type === 'ring') {
+    const drag = .95, n = 56;
+    const c1 = pick(pal), c2 = pick(pal);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      const s = R * (1 - drag);
+      spark({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag, g: .012, life: rand(75, 95), color: c1, trail: 4, flicker: true });
+      if (i % 2 === 0) {
+        spark({ x, y, vx: Math.cos(a) * s * .55, vy: Math.sin(a) * s * .55, drag, g: .012, life: rand(65, 85), color: c2, trail: 3, flicker: true });
+      }
+    }
+    return;
+  }
+
+  if (type === 'willow') {
+    const drag = .975, n = 70;
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, Math.PI * 2), s = R * (1 - drag) * rand(.5, 1);
+      spark({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag, g: .022, life: rand(140, 180), color: Math.random() < .7 ? pal[0] : pal[1], trail: 7, flicker: true });
+    }
+    return;
+  }
+
+  const crackle = type === 'crackle';
+  const drag = .95, n = Math.round(rand(80, 120));
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2);
+    const s = R * (1 - drag) * (Math.random() < .75 ? rand(.82, 1) : rand(.25, .8));
+    spark({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag, g: .02,
+      life: rand(70, 100), color: pick(pal), trail: 4, flicker: true, crackle: crackle && Math.random() < .6
+    });
+  }
+}
+
+function update() {
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    r.hist.push(r.x, r.y);
+    if (r.hist.length > 14) r.hist.splice(0, 2);
+    r.x += r.vx;
+    r.y += r.vy;
+    r.vy += r.g;
+    if (Math.random() < .6) {
+      spark({ x: r.x, y: r.y, vx: rand(-.15, .15), vy: rand(.1, .5), drag: .96, g: .015, life: rand(10, 22), color: pick(['#ffd6ec', '#ffffff', r.pal[0]]), trail: 0, glow: false });
+    }
+    if (r.vy >= -.25) {
+      explode(r.x, r.y, r.type, r.pal);
+      rockets.splice(i, 1);
+    }
+  }
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    if (p.trail) {
+      p.hist.push(p.x, p.y);
+      if (p.hist.length > p.trail * 2) p.hist.splice(0, 2);
+    }
+    p.vx *= p.drag;
+    p.vy *= p.drag;
+    p.vy += p.g;
+    p.x += p.vx;
+    p.y += p.vy;
+    if (--p.life <= 0) {
+      if (p.crackle) {
+        for (let k = 0; k < 4; k++) {
+          const a = rand(0, Math.PI * 2), s = rand(.3, .7);
+          spark({ x: p.x, y: p.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: .9, g: .01, life: rand(8, 16), color: '#ffffff', trail: 0, glow: true });
+        }
+      }
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function draw() {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (const r of rockets) {
+    ctx.fillStyle = r.pal[1];
+    const n = r.hist.length / 2;
+    for (let i = 0; i < n; i++) {
+      ctx.globalAlpha = (i + 1) / (n + 1) * .7;
+      ctx.fillRect(Math.round(r.hist[i * 2]), Math.round(r.hist[i * 2 + 1]), 1, 1);
+    }
+    const rx = Math.round(r.x), ry = Math.round(r.y);
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = .3;
+    ctx.fillRect(rx - 1, ry - 1, 3, 3);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(rx, ry, 1, 2);
+  }
+
+  for (const p of particles) {
+    const t = p.life / p.max;
+    const a = Math.min(1, t / .45);
+    if (p.flicker && t < .35 && Math.random() < .35) continue;
+    ctx.fillStyle = p.color;
+    const n = p.hist.length / 2;
+    for (let i = 0; i < n; i++) {
+      ctx.globalAlpha = a * (i + 1) / (n + 1) * .55;
+      ctx.fillRect(Math.round(p.hist[i * 2]), Math.round(p.hist[i * 2 + 1]), 1, 1);
+    }
+    const x = Math.round(p.x), y = Math.round(p.y);
+    if (p.glow) {
+      ctx.globalAlpha = a * .22;
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+    }
+    ctx.globalAlpha = a;
+    const h = p.size >> 1;
+    ctx.fillRect(x - h, y - h, p.size, p.size);
+  }
+}
+
+const STEP = 1000 / 60;
+let acc = 0, last = performance.now();
+function frame(now) {
+  acc += Math.min(now - last, 100);
+  last = now;
+  while (acc >= STEP) { update(); acc -= STEP; }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const later = (ms, fn) => setTimeout(fn, ms);
+
+function intro() {
+  later(300, () => launch(W / 2, H * .3, 'heart'));
+  let t = 1600;
+  while (t < 6800) {
+    later(t, () => launch());
+    t += rand(900, 1500);
+  }
+  for (let i = 0; i < 3; i++) {
+    later(7200 + i * 250, () => launch(null, rand(H * .15, H * .45)));
+  }
+  later(8400, () => launch(W * .25, H * .32, 'bunny'));
+  later(8550, () => launch(W * .75, H * .32, 'cat'));
+  later(8800, () => launch(W / 2, H * .28, 'heart'));
+  later(9800, reveal);
+  later(10500, ambient);
+}
+
+function ambient() {
+  if (!document.hidden) launch(null, rand(H * .1, H * .38));
+  later(rand(2600, 4200), ambient);
+}
+
+addEventListener('pointerdown', e => {
+  launch(e.clientX / PX, e.clientY / PX);
+});
+
+document.querySelectorAll('h1 .line').forEach(line => {
+  const words = line.textContent.trim().split(' ');
+  line.innerHTML = words.map(w => '<span class="w">' + [...w].map(c => '<span class="c">' + c + '</span>').join('') + '</span>').join(' ');
+});
+
+const sub = document.getElementById('sub');
+sub.innerHTML = sub.textContent.trim().split(' ').map(w => '<span class="sw">' + w + '</span>').join(' ');
+
+const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+document.querySelectorAll('.pheart').forEach(el => {
+  const col = el.dataset.c;
+  const shadows = [];
+  HEART.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') shadows.push(x * 5 + 'px ' + y * 5 + 'px 0 ' + col); }));
+  el.querySelector('i').style.boxShadow = shadows.join(',');
+});
+
+function reveal() {
+  const msg = document.getElementById('msg');
+  msg.style.visibility = 'visible';
+  if (!window.gsap) {
+    document.querySelector('.hint').style.opacity = .7;
+    return;
+  }
+  const chars = msg.querySelectorAll('h1 .c');
+  const words = msg.querySelectorAll('#sub .sw');
+  const hearts = msg.querySelectorAll('.pheart');
+  gsap.timeline()
+    .from(chars, { opacity: 0, y: 30, duration: .7, ease: 'power3.out', stagger: .045 })
+    .from(words, { opacity: 0, y: 10, duration: .6, ease: 'power2.out', stagger: .05 }, '-=.2')
+    .from(hearts, { opacity: 0, scale: 0, duration: .45, ease: 'steps(4)', stagger: .15 }, '+=.2')
+    .to('.hint', { opacity: .7, duration: .8 }, '+=.6')
+    .add(() => {
+      gsap.timeline({ repeat: -1, repeatDelay: 2.4 })
+        .to(chars, { y: -6, duration: .3, ease: 'sine.inOut', stagger: .04, yoyo: true, repeat: 1 });
+      gsap.to(hearts, { scale: 1.25, duration: .35, ease: 'steps(2)', yoyo: true, repeat: -1, stagger: .2 });
+      gsap.to('.hint', { opacity: .25, duration: 1.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    });
+}
+
+intro();
+</script>
+</body>
+</html>
